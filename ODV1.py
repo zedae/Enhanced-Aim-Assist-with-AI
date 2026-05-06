@@ -4,100 +4,116 @@ import win32api
 import win32con
 from mss import mss
 from ultralytics import YOLO
-from abc import ABC, abstractmethod
+import time
 
+#config
+# 320 for 1080p 640 for 4K.
+FOV_SIZE = 320 
 
-class BaseInput(ABC):
-    @abstractmethod
-    def move(self, dx, dy):
-        pass
+MODEL_FILE = 'yolov8n.pt'
 
-    @abstractmethod
-    def is_active(self):
-        pass
+#settings
+CONFIDENCE_THRESHOLD = 0.55  
+AIM_SPEED = 0.8             
+Y_OFFSET = -15               
 
-class WindowsMouse(BaseInput):
-    def move(self, dx, dy):
-        win32api.mouse_event(win32con.MOUSEEVENTF_MOVE, int(dx), int(dy), 0, 0)
+#mouse
+def is_mouse_down():
+    """Checks if the Left Mouse Button (0x01) is being held."""
+    return win32api.GetAsyncKeyState(0x01) < 0
 
-    def is_active(self):
-        return win32api.GetAsyncKeyState(0x01) < 0
-
-class ScreenCapturer:
-    def __init__(self, fov_size):
-        self.fov_size = fov_size
-        self.sct = mss()
-        monitor = self.sct.monitors[1]
-        self.left = (monitor["width"] - fov_size) // 2
-        self.top = (monitor["height"] - fov_size) // 2
-        self.region = {"top": self.top, "left": self.left, "width": fov_size, "height": fov_size}
-
-    def get_frame(self):
-        screenshot = self.sct.grab(self.region)
-        frame = np.array(screenshot)
-        return cv2.cvtColor(frame, cv2.COLOR_BGRA2BGR)
-
-class Detector:
-    def __init__(self, model_path):
-        self.model = YOLO(model_path)
-
-    def find_targets(self, frame, confidence):
-        results = self.model(frame, classes=0, conf=confidence, verbose=False)
-        return results[0]
-
-
-class AimAssistEngine:
-    def __init__(self, capturer, detector, input_device, speed=0.8, y_offset=-15):
-        self.capturer = capturer
-        self.detector = detector
-        self.input_device = input_device
-        self.speed = speed
-        self.y_offset = y_offset
-        self.center = capturer.fov_size // 2
-
-    def _calculate_distance(self, target_x, target_y):
-        return np.sqrt((target_x - self.center)**2 + (target_y - self.center)**2)
-
-    def step(self, confidence=0.55):
-        frame = self.capturer.get_frame()
-        results = self.detector.find_targets(frame, confidence)
-        boxes = results.boxes.xyxy.cpu().numpy()
-
-        if self.input_device.is_active() and len(boxes) > 0:
-            closest_box = None
-            min_dist = float('inf')
-
-            for box in boxes:
-                x1, y1, x2, y2 = box
-                cx, cy = (x1 + x2) / 2, (y1 + y2) / 2
-                dist = self._calculate_distance(cx, cy)
-
-                if dist < min_dist:
-                    min_dist = dist
-                    closest_box = (cx, cy)
-
-            if closest_box:
-                tx, ty = closest_box
-                dx = (tx - self.center) * self.speed
-                dy = (ty - self.center + self.y_offset) * self.speed
-                self.input_device.move(dx, dy)
-
-        return results.plot()
-
-
-if __name__ == "__main__":
-    capturer = ScreenCapturer(fov_size=320)
-    detector = Detector(model_path='yolov8n.pt')
-    mouse    = WindowsMouse()
+def move_mouse_relative(dx, dy):
+    """Moves the mouse relative to its current position (essential for 3D games)."""
     
-    engine   = AimAssistEngine(capturer, detector, mouse, speed=0.8)
+    win32api.mouse_event(win32con.MOUSEEVENTF_MOVE, int(dx), int(dy), 0, 0)
 
-    print("---Aim Assist Active ---")
-    while True:
-        debug_frame = engine.step()
+
+def main():
+    
+    print(f"Loading {MODEL_FILE}...")
+    model = YOLO(MODEL_FILE)
+
+   
+    with mss() as sct:
+       
+        monitor = sct.monitors[1]
+        screen_w = monitor["width"]
+        screen_h = monitor["height"]
+
+    
+        left = (screen_w - FOV_SIZE) // 2
+        top  = (screen_h - FOV_SIZE) // 2
         
-        cv2.imshow("Debug View", debug_frame)
-        if cv2.waitKey(1) & 0xFF == ord('q'):
-            break
+        
+        fov_monitor = {"top": top, "left": left, "width": FOV_SIZE, "height": FOV_SIZE}
+
+        
+        center_x = FOV_SIZE // 2
+        center_y = FOV_SIZE // 2
+
+        print(f"--- FOV Aim Assist Active ({FOV_SIZE}x{FOV_SIZE}) ---")
+        print("Hold LEFT CLICK to track. Press 'q' to quit.")
+
+        while True:
+            
+            screenshot = sct.grab(fov_monitor)
+            frame = np.array(screenshot)
+            
+            
+            frame = cv2.cvtColor(frame, cv2.COLOR_BGRA2BGR)
+
+            
+            results = model(frame, classes=0, conf=CONFIDENCE_THRESHOLD, verbose=False)
+            boxes = results[0].boxes.xyxy.cpu().numpy()
+
+            
+            if is_mouse_down() and len(boxes) > 0:
+                closest_box = None
+                min_dist = float('inf')
+
+                
+                for box in boxes:
+                    x1, y1, x2, y2 = box
+                    
+                    
+                    box_cx = (x1 + x2) / 2
+                    box_cy = (y1 + y2) / 2
+
+                    
+                    dist = np.sqrt((box_cx - center_x)**2 + (box_cy - center_y)**2)
+
+                    if dist < min_dist:
+                        min_dist = dist
+                        closest_box = (box_cx, box_cy)
+
+                
+                if closest_box:
+                    target_x, target_y = closest_box
+                    
+                    
+                    diff_x = target_x - center_x
+                    diff_y = target_y - center_y
+                    
+                    
+                    diff_y += Y_OFFSET
+
+                    
+                    move_mouse_relative(diff_x * AIM_SPEED, diff_y * AIM_SPEED)
+
+            
+            annotated_frame = results[0].plot()
+            
+           
+            cv2.line(annotated_frame, (center_x, center_y - 10), (center_x, center_y + 10), (0, 255, 0), 2)
+            cv2.line(annotated_frame, (center_x - 10, center_y), (center_x + 10, center_y), (0, 255, 0), 2)
+
+            cv2.imshow("FOV Debug (Press 'q' to quit)", annotated_frame)
+
+            
+            if cv2.waitKey(1) & 0xFF == ord('q'):
+                break
 
     cv2.destroyAllWindows()
+
+if __name__ == "__main__":
+    main()

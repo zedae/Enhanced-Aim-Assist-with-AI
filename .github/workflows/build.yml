@@ -1,19 +1,39 @@
-name: Build and Publish Release
+name: CI/CD MLOps Pipeline
 
-#manual deploy in action tab
 on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version Number (e.g., v1.1)'
+        description: 'Version Number (e.g., v1.2)'
         required: true
-        default: 'v1.1'
+        default: 'v1.2'
 
 jobs:
+#code quality testing
+  test-and-scan:
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: "3.10"
+        
+    - name: Install Testing Tools
+      run: pip install flake8 bandit
+      
+    - name: Lint Code (Syntax Check)
+      run: flake8 ODV1.py --count --select=E9,F63,F7,F82 --show-source --statistics
+      
+    - name: Security Scan (SAST)
+      run: bandit -r ODV1.py -ll
+
+#deployment
   build-and-release:
+    needs: test-and-scan #wait qc first before build and release
     runs-on: windows-latest
-    
-    #write permission for release page
     permissions:
       contents: write 
 
@@ -34,13 +54,13 @@ jobs:
     - name: Build Executable
       run: |
         pyinstaller --onefile ODV1.py
-
-    - name: Zip files for Release
-      run : |
+        
+    - name: Zip Files for Release
+      run: |
         Copy-Item yolov8n.pt -Destination dist/yolov8n.pt
         Compress-Archive -Path dist/ODV1.exe, dist/yolov8n.pt -DestinationPath AimAssist-${{ github.event.inputs.version }}.zip
         
-    - name: Automatically Create GitHub Release
+    - name: Publish GitHub Release
       uses: softprops/action-gh-release@v3
       with:
         tag_name: ${{ github.event.inputs.version }}

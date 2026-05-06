@@ -4,3 +4,5 @@ mss
 ultralytics
 pypiwin32
 pyinstaller
+pytest-cov
+coverage

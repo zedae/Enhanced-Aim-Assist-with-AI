@@ -32,7 +32,8 @@ jobs:
       run: bandit -r ODV1.py -ll
 
     - name: Run Unit Tests
-      run: pytest test_logic.py
+      run: |
+        pytest --cov=ODV1 --cov-report=term-missing test_logic.py
 
 #deployment
   build-and-release:

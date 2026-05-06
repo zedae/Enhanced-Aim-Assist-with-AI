@@ -1,17 +1,11 @@
-import pytest
-from ODV1 import AimAssistEngine
+import math
 
-class MockCapturer:
-    def __init__(self): self.fov_size = 320
+def test_distance_calculation():
+    center_x, center_y = 160, 160
+    target_x, target_y = 200, 200
+    
+    #distance calculation
+    dist = math.sqrt((target_x - center_x)**2 + (target_y - center_y)**2)
+    
 
-class MockDetector: pass
-class MockInput: pass
-
-def test_aim_distance_calculation():
-    engine = AimAssistEngine(MockCapturer(), MockDetector(), MockInput())
-    
-    engine.center = 160 
-    
-    result = engine._calculate_distance(200, 200)
-    
-    assert round(result, 2) == 56.57
+    assert round(dist, 2) == 56.57

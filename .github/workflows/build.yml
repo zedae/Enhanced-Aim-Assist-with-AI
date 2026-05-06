@@ -23,9 +23,7 @@ jobs:
         python-version: "3.10"
         
     - name: Install Testing Tools
-      run: |
-        pip install -r requirements.txt
-        pip install flake8 bandit pytest
+      run: pip install flake8 bandit pytest
         
       
     - name: Lint Code (Syntax Check)

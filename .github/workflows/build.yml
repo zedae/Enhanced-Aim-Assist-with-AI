@@ -34,11 +34,16 @@ jobs:
     - name: Build Executable
       run: |
         pyinstaller --onefile ODV1.py
+
+    - name: Zip files for Release
+      run : |
+        Copy-Item yolov8n.pt -Destination dist/yolov8n.pt
+        Compress-Archive -Path dist/ODV1.exe, dist/yolov8n.pt -DestinationPath AimAssist-${{ github.event.inputs.version }}.zip
         
     - name: Automatically Create GitHub Release
       uses: softprops/action-gh-release@v3
       with:
         tag_name: ${{ github.event.inputs.version }}
         name: Aim Assist ${{ github.event.inputs.version }}
-        files: dist/ODV1.exe
+        files: AimAssist-${{ github.event.inputs.version }}.zip
         generate_release_notes: true

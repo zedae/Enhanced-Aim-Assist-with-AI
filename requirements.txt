@@ -1,0 +1,6 @@
+opencv-python
+numpy
+mss
+ultralytics
+pypiwin32
+pyinstaller

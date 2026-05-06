@@ -37,6 +37,7 @@ jobs:
 #deployment
   build-and-release:
     needs: test-and-scan #wait qc first before build and release
+    if: github.event_name == 'workflow_dispatch' #only run on manual trigger, not on PRs
     runs-on: windows-latest
     permissions:
       contents: write 

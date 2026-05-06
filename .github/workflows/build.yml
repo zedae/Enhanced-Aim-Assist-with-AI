@@ -7,6 +7,7 @@ on:
         description: 'Version Number (e.g., v1.2)'
         required: true
         default: 'v1.2'
+  pull_request:
 
 jobs:
 #code quality testing
@@ -36,6 +37,7 @@ jobs:
 #deployment
   build-and-release:
     needs: test-and-scan #wait qc first before build and release
+    if: github.event_name == 'workflow_dispatch' #only run on manual trigger, not on PRs
     runs-on: windows-latest
     permissions:
       contents: write 

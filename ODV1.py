@@ -16,7 +16,7 @@ FOV_SIZE = 320
 MODEL_FILE = 'yolov8n.pt'
 
 # 3. Settings
-CONFIDENCE_THRESHOLD = 0.50  # AI must be 50% sure
+CONFIDENCE_THRESHOLD = 0.55  # AI must be 50% sure
 AIM_SPEED = 0.8             # 0.1 (Slow/Smooth) to 1.0 (Instant/Snappy)
 Y_OFFSET = -15               # Aim offset: negative is UP (Head), positive is DOWN (Body)
 

@@ -13,7 +13,7 @@ jobs:
   build-and-release:
     runs-on: windows-latest
     
-    # We need to give the bot permission to create a Release page
+    #write permission for release page
     permissions:
       contents: write 
 
